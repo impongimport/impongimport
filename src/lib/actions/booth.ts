@@ -2,12 +2,12 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import { readAnswers, summarizeAnswers } from '@/lib/booth'
+import { parseQuestions, questionsOf, readAnswers, summarizeAnswers } from '@/lib/booth'
 import { getSession, isAdmin } from '@/lib/auth'
 import type { ActionResult } from '@/lib/billing'
 import { createClient } from '@/lib/supabase/server'
 import { supabasePublic } from '@/lib/supabase/public'
-import type { BoothEntry } from '@/lib/types'
+import type { BoothEntry, BoothEvent } from '@/lib/types'
 
 const SUBMIT_ERRORS: Record<string, string> = {
   event_not_found: 'ยังไม่เปิดรับลงทะเบียนสำหรับงานนี้',
@@ -33,7 +33,13 @@ export async function submitBoothEntry(
     return { ok: false, message: 'กรุณายินยอมให้เก็บข้อมูลเพื่อติดต่อกลับ' }
   }
 
-  const { answers, error } = readAnswers(formData)
+  // ตรวจกับชุดคำถามของงานนี้ ไม่เชื่อรายการตัวเลือกที่มาจากฟอร์ม
+  const { data: eventRow } = await supabasePublic
+    .from('booth_events')
+    .select('questions')
+    .eq('slug', slug)
+    .maybeSingle()
+  const { answers, error } = readAnswers(formData, questionsOf(eventRow as Pick<BoothEvent, 'questions'> | null))
   if (error) return { ok: false, message: error }
 
   const text = (key: string) => (formData.get(key) as string | null)?.trim() || ''
@@ -81,6 +87,9 @@ export async function saveBoothEvent(
   const slug = str('slug')
   if (!name || !slug) return { ok: false, message: 'กรุณากรอกชื่องานและ slug' }
 
+  const parsed = parseQuestions(String(formData.get('questions') ?? '[]'))
+  if (parsed.error) return { ok: false, message: parsed.error }
+
   const payload = {
     name,
     slug,
@@ -89,6 +98,7 @@ export async function saveBoothEvent(
     ends_on: str('ends_on'),
     intro: str('intro'),
     is_active: formData.get('is_active') === 'on',
+    questions: parsed.questions,
   }
 
   const { error } = id
@@ -98,6 +108,7 @@ export async function saveBoothEvent(
   if (error) return { ok: false, message: 'บันทึกไม่สำเร็จ: ' + error.message }
 
   revalidatePath('/admin/booth')
+  if (id) revalidatePath(`/admin/booth/${id}`)
   return { ok: true, message: 'บันทึกงานเรียบร้อยแล้ว' }
 }
 
@@ -248,7 +259,15 @@ export async function createQuoteFromEntry(formData: FormData): Promise<void> {
   const entry = data as BoothEntry
   if (entry.quote_request_id) return
 
-  const summary = summarizeAnswers(entry.answers)
+  const { data: eventRow } = await ctx.supabase
+    .from('booth_events')
+    .select('questions')
+    .eq('id', entry.event_id)
+    .maybeSingle()
+  const summary = summarizeAnswers(
+    entry.answers,
+    questionsOf(eventRow as Pick<BoothEvent, 'questions'> | null)
+  )
   const { data: request } = await ctx.supabase
     .from('quote_requests')
     .insert({

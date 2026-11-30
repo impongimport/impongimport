@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { notFound } from 'next/navigation'
 import { Gift, PartyPopper } from 'lucide-react'
 import { BoothForm } from '@/components/booth-form'
+import { questionsOf } from '@/lib/booth'
 import { site } from '@/lib/site'
 import { hasSupabase, supabasePublic } from '@/lib/supabase/public'
 import type { BoothEvent, BoothPrize } from '@/lib/types'
@@ -97,7 +98,7 @@ export default async function BoothPage({ params }: { params: Promise<{ slug: st
       </section>
 
       <section className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-        <BoothForm slug={event.slug} />
+        <BoothForm slug={event.slug} questions={questionsOf(event)} />
       </section>
     </>
   )

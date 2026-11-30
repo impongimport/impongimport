@@ -5,11 +5,22 @@ import { useFormStatus } from 'react-dom'
 import toast from 'react-hot-toast'
 import { Save } from 'lucide-react'
 import { Field } from './billing-fields'
+import { BoothQuestionEditor } from './booth-question-editor'
 import { saveBoothEvent } from '@/lib/actions/booth'
+import { questionsOf, type BoothQuestion } from '@/lib/booth'
 import type { ActionResult } from '@/lib/billing'
 import type { BoothEvent } from '@/lib/types'
 
-export function BoothEventForm({ event }: { event: BoothEvent | null }) {
+export function BoothEventForm({
+  event,
+  templateQuestions,
+  entryCount = 0,
+}: {
+  event: BoothEvent | null
+  /** งานใหม่เริ่มจากคำถามของงานล่าสุด จะได้ไม่ต้องพิมพ์ใหม่หมด */
+  templateQuestions?: BoothQuestion[]
+  entryCount?: number
+}) {
   const [state, formAction] = useActionState<ActionResult | null, FormData>(saveBoothEvent, null)
 
   useEffect(() => {
@@ -51,6 +62,11 @@ export function BoothEventForm({ event }: { event: BoothEvent | null }) {
             className="mt-2 w-full rounded-xl border border-navy-200 px-4 py-3 text-navy outline-none placeholder:text-navy-300 focus:border-gold"
           />
         </label>
+
+        <BoothQuestionEditor
+          initial={event ? questionsOf(event) : (templateQuestions ?? questionsOf(null))}
+          entryCount={entryCount}
+        />
 
         <label className="flex items-center gap-3 text-sm text-navy-600 sm:col-span-2">
           <input

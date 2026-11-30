@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowRight, QrCode } from 'lucide-react'
 import { BoothEventForm } from '@/components/booth-event-form'
+import { questionsOf } from '@/lib/booth'
 import { formatDate } from '@/lib/format'
 import { createClient } from '@/lib/supabase/server'
 import type { BoothEvent } from '@/lib/types'
@@ -52,7 +53,7 @@ export default async function AdminBoothPage() {
       <section className="mt-10">
         <h3 className="font-display text-base font-semibold text-navy">สร้างงานใหม่</h3>
         <div className="mt-4">
-          <BoothEventForm event={null} />
+          <BoothEventForm event={null} templateQuestions={questionsOf(events[0])} />
         </div>
       </section>
     </>

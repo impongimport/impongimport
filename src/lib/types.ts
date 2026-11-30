@@ -1,3 +1,5 @@
+import type { BoothQuestion } from './booth'
+
 export type Role = 'user' | 'admin' | 'superadmin'
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock' | 'preorder'
 export type QuoteStatus = 'new' | 'in_progress' | 'quoted' | 'won' | 'lost' | 'cancelled'
@@ -118,6 +120,7 @@ export type BoothEvent = {
   ends_on: string | null
   intro: string | null
   is_active: boolean
+  questions: BoothQuestion[] | null
   created_at: string
 }
 
@@ -158,10 +161,9 @@ export type BoothStats = {
   total: number
   confirmed: number
   orgs: number
-  needle_type: Record<string, number>
-  handle: Record<string, number>
-  sizes: Record<string, number>
-  interests: Record<string, number>
+  questions: BoothQuestion[] | null
+  /** { key ของคำถาม: { ตัวเลือก: จำนวน } } */
+  answers: Record<string, Record<string, number>>
   prizes: {
     id: string
     name: string

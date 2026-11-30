@@ -26,7 +26,7 @@ import {
   toggleEntryConfirmed,
   undoBoothWinner,
 } from '@/lib/actions/booth'
-import { formatPhone, summarizeAnswers } from '@/lib/booth'
+import { formatPhone, questionsOf, summarizeAnswers } from '@/lib/booth'
 import { formatDateTime } from '@/lib/format'
 import { site } from '@/lib/site'
 import { createClient } from '@/lib/supabase/server'
@@ -359,7 +359,7 @@ export default async function AdminBoothEvent({ params }: { params: Promise<{ id
                     </p>
 
                     <ul className="mt-3 space-y-1 text-sm text-navy-500">
-                      {summarizeAnswers(entry.answers).map((line) => (
+                      {summarizeAnswers(entry.answers, questionsOf(event)).map((line) => (
                         <li key={line}>{line}</li>
                       ))}
                     </ul>
@@ -420,9 +420,9 @@ export default async function AdminBoothEvent({ params }: { params: Promise<{ id
           </section>
 
           <section className="mt-10">
-            <h3 className="font-display text-base font-semibold text-navy">แก้ไขรายละเอียดงาน</h3>
+            <h3 className="font-display text-base font-semibold text-navy">แก้ไขรายละเอียดงานและคำถาม</h3>
             <div className="mt-4">
-              <BoothEventForm event={event} />
+              <BoothEventForm event={event} entryCount={entries.length} />
             </div>
 
             <div className="mt-6">

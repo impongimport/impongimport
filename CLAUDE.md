@@ -65,8 +65,12 @@ navy `#1a344b` (ดูดมาจากไฟล์โลโก้) · ขา�
 - `supabase-migration-005-prize-image.sql` / `006-prize-tiers.sql` — ของรางวัล (รันแล้ว 2026-10-20)
   006 ย้ายของรางวัลชิ้นเดียวใน `booth_events.prize` / `prize_image_url` ไปเป็นแถวใน `booth_prizes`
   แล้ว **drop สองคอลัมน์นั้นทิ้ง** — ของรางวัลอยู่ที่ `booth_prizes` ที่เดียว
-- `src/lib/booth.ts` — **ชุดคำถามแบบสอบถาม** อยู่ในโค้ด ไม่มีตัวสร้างฟอร์มในแอดมิน
-  `key` ของแต่ละข้อถูกใช้ใน `booth_entries.answers` และใน `booth_stats()` ด้วย แก้แล้วต้องแก้ทั้งสองที่
+- `supabase-migration-008-event-questions.sql` — คำถามแยกต่องาน `booth_events.questions` (jsonb)
+  + `booth_stats()` คืน `answers` แบบทั่วไป `{ key: { ตัวเลือก: จำนวน } }` (รันแล้ว 2026-11-30)
+- `src/lib/booth.ts` — **แต่ละงานมีชุดคำถามของตัวเอง** แอดมินแก้ในฟอร์มแก้ไขงาน
+  (`booth-question-editor.tsx`) · `questions = null` = ใช้ `BOOTH_QUESTIONS` ชุดมาตรฐาน
+  ใช้ `questionsOf(event)` ทุกที่ที่ต้องรู้คำถาม · งานใหม่เริ่มจากคำถามของงานล่าสุด
+  `key` ของข้อเดิมห้ามเปลี่ยนตอนแก้ข้อความ — คำตอบใน `booth_entries.answers` ผูกกับ key
 - `src/lib/site.ts` — ข้อมูลติดต่อและรายชื่อลูกค้าอ้างอิง
 - `src/lib/actions/*` — server action (quote / profile / admin)
 - `src/lib/queries.ts` — query หน้า public (มี guard `hasSupabase` ให้ build ผ่านตอนไม่มี env)

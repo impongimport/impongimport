@@ -1,10 +1,10 @@
 /**
  * แบบสอบถามที่ใช้ในงานออกบูธ
  *
- * ชุดคำถามอยู่ในโค้ด ไม่ได้ทำตัวสร้างฟอร์มในหน้าแอดมิน — งานบูธหนึ่งครั้ง
- * ใช้คำถามชุดเดียว ถ้างานถัดไปอยากเปลี่ยนคำถาม แก้ไฟล์นี้แล้ว deploy ใหม่
- * `key` ของแต่ละข้อถูกใช้เป็นคีย์ใน `booth_entries.answers` และในฟังก์ชัน
- * `booth_stats()` ฝั่ง Supabase ด้วย — เปลี่ยนแล้วต้องแก้ทั้งสองที่
+ * แต่ละงานเก็บชุดคำถามของตัวเองใน `booth_events.questions` แอดมินแก้ได้ในหน้า
+ * `/admin/booth/<id>` — ถ้าเป็น null (งานเก่า) ใช้ `BOOTH_QUESTIONS` ข้างล่างแทน
+ * `key` ของแต่ละข้อถูกใช้เป็นคีย์ใน `booth_entries.answers` ตอนแก้ข้อความคำถาม
+ * key ต้องคงเดิม ไม่งั้นคำตอบที่เก็บไว้แล้วจะไม่ถูกนับในจอสรุปผล
  */
 
 export type BoothQuestion = {
@@ -51,11 +51,70 @@ export const BOOTH_QUESTIONS: BoothQuestion[] = [
 
 export type BoothAnswers = Record<string, string | string[]>
 
+/** ชุดคำถามของงาน — งานที่ยังไม่เคยตั้งคำถามเองใช้ชุดมาตรฐาน */
+export function questionsOf(event: { questions?: BoothQuestion[] | null } | null | undefined) {
+  return event?.questions && event.questions.length > 0 ? event.questions : BOOTH_QUESTIONS
+}
+
+/** คีย์ใหม่สำหรับคำถามที่แอดมินเพิ่ม — ไม่ใช้ข้อความคำถามเป็นคีย์ เพราะแก้ข้อความได้ */
+export function newQuestionKey() {
+  return 'q_' + Math.random().toString(36).slice(2, 8)
+}
+
+/**
+ * ทำความสะอาดชุดคำถามที่ส่งมาจากฟอร์มแอดมิน (JSON) — ตัดข้อว่าง ตัวเลือกซ้ำ
+ * คีย์ซ้ำ คืน error ข้อความไทยถ้าใช้ไม่ได้
+ */
+export function parseQuestions(raw: string): { questions: BoothQuestion[]; error: string | null } {
+  let input: unknown
+  try {
+    input = JSON.parse(raw)
+  } catch {
+    return { questions: [], error: 'อ่านชุดคำถามไม่ได้' }
+  }
+  if (!Array.isArray(input)) return { questions: [], error: 'อ่านชุดคำถามไม่ได้' }
+
+  const seen = new Set<string>()
+  const questions: BoothQuestion[] = []
+
+  for (const item of input as Partial<BoothQuestion>[]) {
+    const label = String(item?.label ?? '').trim()
+    const options = Array.from(
+      new Set((Array.isArray(item?.options) ? item.options : []).map((o) => String(o).trim()))
+    ).filter(Boolean)
+    if (!label && options.length === 0) continue
+    if (!label) return { questions: [], error: 'มีคำถามที่ยังไม่ได้พิมพ์ข้อความ' }
+    if (options.length < 2) {
+      return { questions: [], error: `“${label}” ต้องมีตัวเลือกอย่างน้อย 2 ข้อ` }
+    }
+
+    let key = String(item?.key ?? '').trim().replace(/[^\w]/g, '')
+    if (!key || seen.has(key)) key = newQuestionKey()
+    seen.add(key)
+
+    const help = String(item?.help ?? '').trim()
+    questions.push({
+      key,
+      label,
+      ...(help ? { help } : {}),
+      type: item?.type === 'multi' ? 'multi' : 'single',
+      required: Boolean(item?.required),
+      options,
+    })
+  }
+
+  if (questions.length === 0) return { questions: [], error: 'ต้องมีคำถามอย่างน้อย 1 ข้อ' }
+  return { questions, error: null }
+}
+
 /** อ่านคำตอบจากฟอร์ม + ตรวจข้อบังคับ คืน error ข้อความไทยถ้ายังไม่ครบ */
-export function readAnswers(formData: FormData): { answers: BoothAnswers; error: string | null } {
+export function readAnswers(
+  formData: FormData,
+  questions: BoothQuestion[]
+): { answers: BoothAnswers; error: string | null } {
   const answers: BoothAnswers = {}
 
-  for (const q of BOOTH_QUESTIONS) {
+  for (const q of questions) {
     if (q.type === 'multi') {
       const picked = formData
         .getAll(q.key)
@@ -78,13 +137,24 @@ export function readAnswers(formData: FormData): { answers: BoothAnswers; error:
   return { answers, error: null }
 }
 
-/** สรุปคำตอบเป็นข้อความบรรทัดเดียวต่อข้อ ใช้ในตารางแอดมินและโน้ตใบเสนอราคา */
-export function summarizeAnswers(answers: BoothAnswers | null | undefined): string[] {
+/**
+ * สรุปคำตอบเป็นข้อความบรรทัดเดียวต่อข้อ ใช้ในตารางแอดมินและโน้ตใบเสนอราคา
+ * คำตอบของข้อที่ถูกลบออกจากชุดคำถามไปแล้วยังแสดงอยู่ (ใช้ป้ายจากชุดมาตรฐานถ้ามี)
+ */
+export function summarizeAnswers(
+  answers: BoothAnswers | null | undefined,
+  questions: BoothQuestion[] = BOOTH_QUESTIONS
+): string[] {
   if (!answers) return []
-  return BOOTH_QUESTIONS.flatMap((q) => {
-    const value = answers[q.key]
+  const known = new Map([...BOOTH_QUESTIONS, ...questions].map((q) => [q.key, q.label]))
+  const order = [
+    ...questions.map((q) => q.key),
+    ...Object.keys(answers).filter((k) => !questions.some((q) => q.key === k)),
+  ]
+  return order.flatMap((key) => {
+    const value = answers[key]
     if (!value || (Array.isArray(value) && value.length === 0)) return []
-    return [`${q.label}: ${Array.isArray(value) ? value.join(', ') : value}`]
+    return [`${known.get(key) ?? key}: ${Array.isArray(value) ? value.join(', ') : value}`]
   })
 }
 

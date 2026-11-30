@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { CheckCircle2, Gift, Maximize2, Minimize2, Ticket, Trophy, Users } from 'lucide-react'
-import { BOOTH_QUESTIONS } from '@/lib/booth'
+import { questionsOf } from '@/lib/booth'
 import { createClient } from '@/lib/supabase/client'
 import type { BoothStats } from '@/lib/types'
 
@@ -184,8 +184,8 @@ export function BoothStatsScreen({ slug, initial }: { slug: string; initial: Boo
         </div>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
-          {BOOTH_QUESTIONS.map((q) => {
-            const counts = (stats[q.key as keyof BoothStats] ?? {}) as Record<string, number>
+          {questionsOf(stats).map((q) => {
+            const counts = stats.answers?.[q.key] ?? {}
             const max = Math.max(1, ...Object.values(counts))
             return (
               <section key={q.key}>

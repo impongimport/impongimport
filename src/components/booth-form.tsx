@@ -5,12 +5,12 @@ import Link from 'next/link'
 import { useFormStatus } from 'react-dom'
 import toast from 'react-hot-toast'
 import { Send } from 'lucide-react'
-import { BOOTH_QUESTIONS } from '@/lib/booth'
+import type { BoothQuestion } from '@/lib/booth'
 import { submitBoothEntry } from '@/lib/actions/booth'
 import type { ActionResult } from '@/lib/billing'
 import { site } from '@/lib/site'
 
-export function BoothForm({ slug }: { slug: string }) {
+export function BoothForm({ slug, questions }: { slug: string; questions: BoothQuestion[] }) {
   const [state, formAction] = useActionState<ActionResult | null, FormData>(
     submitBoothEntry,
     null
@@ -61,7 +61,7 @@ export function BoothForm({ slug }: { slug: string }) {
         <h2 className="font-display text-lg font-semibold text-navy">แบบสอบถามสั้น ๆ</h2>
         <span className="rule-gold mt-2" />
         <div className="mt-5 space-y-6">
-          {BOOTH_QUESTIONS.map((q) => (
+          {questions.map((q) => (
             <fieldset key={q.key}>
               <legend className="font-medium text-navy">
                 {q.label} {q.required && <span className="text-gold-600">*</span>}

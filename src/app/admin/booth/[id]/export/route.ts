@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { BOOTH_QUESTIONS } from '@/lib/booth'
+import { questionsOf } from '@/lib/booth'
 import { getSession, isAdmin } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import type { BoothEntry, BoothEvent } from '@/lib/types'
@@ -33,6 +33,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!event) return new NextResponse('not found', { status: 404 })
 
   const entries = (entryRows as BoothEntry[]) ?? []
+  const questions = questionsOf(event)
   const header = [
     'เลขที่สิทธิ์',
     'ชื่อ-นามสกุล',
@@ -40,7 +41,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     'ตำแหน่ง',
     'เบอร์โทร',
     'อีเมล',
-    ...BOOTH_QUESTIONS.map((q) => q.label),
+    ...questions.map((q) => q.label),
     'ยืนยันสิทธิ์',
     'ผู้โชคดี',
     'ลงทะเบียนเมื่อ',
@@ -53,7 +54,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     entry.role ?? '',
     entry.phone,
     entry.email ?? '',
-    ...BOOTH_QUESTIONS.map((q) => {
+    ...questions.map((q) => {
       const value = entry.answers?.[q.key]
       return Array.isArray(value) ? value.join(' / ') : (value ?? '')
     }),
