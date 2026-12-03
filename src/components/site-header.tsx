@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { FileText, LayoutDashboard, Menu, Phone, User, X } from 'lucide-react'
+import { LayoutDashboard, Menu, Phone, ShoppingBag, User, X } from 'lucide-react'
 import { useQuoteCart } from './quote-cart'
 import { site } from '@/lib/site'
 
@@ -65,11 +65,11 @@ export function SiteHeader({ signedIn, isAdmin }: Props) {
 
         <div className="ml-auto flex items-center gap-2 md:ml-0">
           <Link
-            href="/quote"
+            href="/order"
             className="relative inline-flex items-center gap-2 rounded-lg border border-navy-200 px-3 py-2 text-sm font-medium text-navy transition hover:border-gold hover:text-gold-700"
           >
-            <FileText className="size-4" />
-            <span className="hidden sm:inline">ขอใบเสนอราคา</span>
+            <ShoppingBag className="size-4" />
+            <span className="hidden sm:inline">ตะกร้า</span>
             {ready && count > 0 && (
               <span className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-gold text-[11px] font-semibold text-navy-950">
                 {count}

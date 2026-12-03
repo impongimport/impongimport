@@ -5,6 +5,7 @@ import {
   Newspaper,
   Package,
   QrCode,
+  ShoppingBag,
   ShieldCheck,
   Users,
 } from 'lucide-react'
@@ -12,6 +13,7 @@ import { isSuperadmin, requireAdmin } from '@/lib/auth'
 
 const NAV = [
   { href: '/admin', label: 'ภาพรวม', icon: LayoutDashboard },
+  { href: '/admin/orders', label: 'ออเดอร์', icon: ShoppingBag },
   { href: '/admin/quotes', label: 'คำขอใบเสนอราคา', icon: FileText },
   { href: '/admin/products', label: 'สินค้า', icon: Package },
   { href: '/admin/news', label: 'ข่าวสาร', icon: Newspaper },

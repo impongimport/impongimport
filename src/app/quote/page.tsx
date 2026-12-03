@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { CartTabs } from '@/components/cart-tabs'
 import { QuoteForm } from '@/components/quote-form'
 import { getSession } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
@@ -33,6 +34,9 @@ export default async function QuotePage() {
             ตรวจสอบรายการสินค้าและจำนวนที่ต้องการ กรอกข้อมูลสำหรับออกใบกำกับภาษี
             แล้วส่งคำขอ ทีมงานจะติดต่อกลับพร้อมใบเสนอราคา
           </p>
+          <div className="mt-8">
+            <CartTabs active="/quote" />
+          </div>
         </div>
       </section>
 

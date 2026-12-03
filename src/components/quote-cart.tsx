@@ -80,7 +80,7 @@ export function useQuoteCart() {
           )
         : [...snapshot.items, item]
     )
-    toast.success('เพิ่มลงรายการขอใบเสนอราคาแล้ว')
+    toast.success('เพิ่มลงรายการแล้ว')
   }, [])
 
   const setQuantity = useCallback((key: string, quantity: number) => {

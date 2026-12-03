@@ -31,6 +31,7 @@ export function SiteFooter() {
           <ul className="mt-4 space-y-2 text-sm">
             {[
               { href: '/products', label: 'สินค้าทั้งหมด' },
+              { href: '/order', label: 'สั่งซื้อสินค้า' },
               { href: '/quote', label: 'ขอใบเสนอราคา' },
               { href: '/news', label: 'ข่าวสาร' },
               { href: '/about', label: 'เกี่ยวกับเรา' },

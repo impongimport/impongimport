@@ -7,11 +7,11 @@ import type { QuoteRequest } from '@/lib/types'
 export default async function AdminHome() {
   const supabase = await createClient()
 
-  const [newCount, totalQuotes, products, news, recent] = await Promise.all([
+  const [newOrders, newCount, totalQuotes, products, recent] = await Promise.all([
+    supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'new'),
     supabase.from('quote_requests').select('id', { count: 'exact', head: true }).eq('status', 'new'),
     supabase.from('quote_requests').select('id', { count: 'exact', head: true }),
     supabase.from('products').select('id', { count: 'exact', head: true }),
-    supabase.from('news').select('id', { count: 'exact', head: true }).eq('is_published', true),
     supabase
       .from('quote_requests')
       .select('id, code, status, created_at, billing')
@@ -20,10 +20,10 @@ export default async function AdminHome() {
   ])
 
   const stats = [
+    { label: 'ออเดอร์ใหม่', value: newOrders.count ?? 0, href: '/admin/orders?status=new' },
     { label: 'คำขอใหม่', value: newCount.count ?? 0, href: '/admin/quotes?status=new' },
     { label: 'คำขอทั้งหมด', value: totalQuotes.count ?? 0, href: '/admin/quotes' },
     { label: 'สินค้า', value: products.count ?? 0, href: '/admin/products' },
-    { label: 'ข่าวที่เผยแพร่', value: news.count ?? 0, href: '/admin/news' },
   ]
 
   const requests = (recent.data as unknown as QuoteRequest[]) ?? []

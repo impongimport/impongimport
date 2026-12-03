@@ -3,6 +3,7 @@ import type { BoothQuestion } from './booth'
 export type Role = 'user' | 'admin' | 'superadmin'
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock' | 'preorder'
 export type QuoteStatus = 'new' | 'in_progress' | 'quoted' | 'won' | 'lost' | 'cancelled'
+export type OrderStatus = 'new' | 'confirmed' | 'paid' | 'shipped' | 'completed' | 'cancelled'
 
 export type Profile = {
   id: string
@@ -109,6 +110,35 @@ export type QuoteRequest = {
   updated_at: string
   quote_request_items?: QuoteItem[]
   profiles?: Pick<Profile, 'id' | 'email' | 'full_name'> | null
+}
+
+export type OrderItem = {
+  id: string
+  order_id: string
+  product_id: string | null
+  variant_id: string | null
+  product_name: string
+  variant_name: string | null
+  quantity: number
+}
+
+export type Order = {
+  id: string
+  code: string
+  user_id: string | null
+  status: OrderStatus
+  ship_name: string
+  ship_phone: string
+  ship_address: string
+  ship_province: string
+  ship_postal_code: string
+  line_id: string | null
+  note: string | null
+  tracking_no: string | null
+  admin_note: string | null
+  created_at: string
+  updated_at: string
+  order_items?: OrderItem[]
 }
 
 export type BoothEvent = {

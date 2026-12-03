@@ -175,6 +175,31 @@ export async function updateQuoteStatus(formData: FormData): Promise<void> {
   revalidatePath(`/admin/quotes/${id}`)
 }
 
+const ORDER_STATUSES = ['new', 'confirmed', 'paid', 'shipped', 'completed', 'cancelled']
+
+export async function updateOrder(formData: FormData): Promise<void> {
+  const session = await requireAdminSession()
+  if (!session) return
+
+  const id = formData.get('id') as string
+  const status = formData.get('status') as string
+  if (!ORDER_STATUSES.includes(status)) return
+
+  const supabase = await createClient()
+  await supabase
+    .from('orders')
+    .update({
+      status,
+      tracking_no: ((formData.get('tracking_no') as string | null) ?? '').trim() || null,
+      admin_note: ((formData.get('admin_note') as string | null) ?? '').trim() || null,
+    })
+    .eq('id', id)
+
+  revalidatePath('/admin')
+  revalidatePath('/admin/orders')
+  revalidatePath(`/admin/orders/${id}`)
+}
+
 /**
  * ให้สิทธิ์แอดมินกับบัญชีลูกค้า — เฉพาะ superadmin เท่านั้น
  *

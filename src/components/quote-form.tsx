@@ -1,13 +1,13 @@
 'use client'
 
 import { useActionState, useEffect } from 'react'
-import Link from 'next/link'
 import { useFormStatus } from 'react-dom'
 import toast from 'react-hot-toast'
-import { FileText, Minus, Package, Plus, Send, Trash2 } from 'lucide-react'
+import { FileText, Send } from 'lucide-react'
 import { BillingFields } from './billing-fields'
 import { GoogleSignIn } from './google-sign-in'
-import { itemKey, useQuoteCart } from './quote-cart'
+import { CartItems, EmptyCart } from './cart-items'
+import { useQuoteCart } from './quote-cart'
 import { submitQuoteRequest } from '@/lib/actions/quote'
 import type { ActionResult } from '@/lib/billing'
 import type { BillingProfile } from '@/lib/types'
@@ -20,7 +20,7 @@ type Props = {
 }
 
 export function QuoteForm({ signedIn, billing, defaultEmail, defaultName }: Props) {
-  const { items, ready, setQuantity, remove, clear } = useQuoteCart()
+  const { items, ready } = useQuoteCart()
   const [state, formAction] = useActionState<ActionResult | null, FormData>(
     submitQuoteRequest,
     null
@@ -34,96 +34,11 @@ export function QuoteForm({ signedIn, billing, defaultEmail, defaultName }: Prop
     return <div className="h-40 animate-pulse rounded-2xl bg-navy-50" />
   }
 
-  if (items.length === 0) {
-    return (
-      <div className="rounded-3xl border border-dashed border-navy-200 px-6 py-20 text-center">
-        <Package className="mx-auto size-12 text-navy-200" strokeWidth={1.25} />
-        <h2 className="mt-5 font-semibold text-navy">ยังไม่มีสินค้าในรายการ</h2>
-        <p className="mt-2 text-sm text-navy-500">
-          เลือกสินค้าจากแคตตาล็อกแล้วกด “เพิ่มลงรายการขอใบเสนอราคา”
-        </p>
-        <Link
-          href="/products"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-navy px-6 py-3.5 font-medium text-white transition hover:bg-navy-700"
-        >
-          ไปที่แคตตาล็อก
-        </Link>
-      </div>
-    )
-  }
+  if (items.length === 0) return <EmptyCart />
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:items-start">
-      {/* รายการสินค้า */}
-      <div className="rounded-2xl border border-navy-100 bg-white">
-        <div className="flex items-center justify-between border-b border-navy-100 px-6 py-4">
-          <h2 className="font-semibold text-navy">
-            รายการสินค้า <span className="text-navy-400">({items.length})</span>
-          </h2>
-          <button
-            type="button"
-            onClick={clear}
-            className="text-sm text-navy-400 transition hover:text-red-600"
-          >
-            ล้างรายการ
-          </button>
-        </div>
-
-        <ul className="divide-y divide-navy-100">
-          {items.map((item) => {
-            const key = itemKey(item)
-            return (
-              <li key={key} className="flex flex-wrap items-center gap-4 px-6 py-5">
-                <div className="min-w-0 flex-1">
-                  <Link
-                    href={`/products/${item.slug}`}
-                    className="font-medium text-navy hover:text-gold-700"
-                  >
-                    {item.name}
-                  </Link>
-                  {item.variantName && (
-                    <p className="mt-1 text-sm text-navy-400">{item.variantName}</p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label="ลดจำนวน"
-                    onClick={() => setQuantity(key, item.quantity - 1)}
-                    className="grid size-9 place-items-center rounded-lg border border-navy-200 text-navy transition hover:border-gold"
-                  >
-                    <Minus className="size-3.5" />
-                  </button>
-                  <input
-                    type="number"
-                    min={1}
-                    value={item.quantity}
-                    onChange={(e) => setQuantity(key, Number(e.target.value) || 1)}
-                    className="h-9 w-16 rounded-lg border border-navy-200 text-center text-sm text-navy outline-none focus:border-gold"
-                  />
-                  <button
-                    type="button"
-                    aria-label="เพิ่มจำนวน"
-                    onClick={() => setQuantity(key, item.quantity + 1)}
-                    className="grid size-9 place-items-center rounded-lg border border-navy-200 text-navy transition hover:border-gold"
-                  >
-                    <Plus className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="ลบรายการ"
-                    onClick={() => remove(key)}
-                    className="ml-1 grid size-9 place-items-center rounded-lg text-navy-300 transition hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+      <CartItems />
 
       {/* ฟอร์มส่งคำขอ */}
       {!signedIn ? (
