@@ -1,13 +1,12 @@
 'use client'
 
-import { useActionState, useEffect } from 'react'
+import { useActionState, useEffect, useRef, useState, startTransition, type FormEvent } from 'react'
 import Link from 'next/link'
-import { useFormStatus } from 'react-dom'
 import toast from 'react-hot-toast'
 import { CheckCircle2, MessageCircle, Send } from 'lucide-react'
 import { CartItems, EmptyCart } from './cart-items'
 import { CopyButton } from './copy-button'
-import { useQuoteCart } from './quote-cart'
+import { useQuoteCart, type CartItem } from './quote-cart'
 import { submitOrder } from '@/lib/actions/order'
 import { formatPhone } from '@/lib/format'
 import { lineOaMessageUrl, orderLineMessage, type OrderResult, type OrderSummary } from '@/lib/order'
@@ -16,13 +15,49 @@ import { site } from '@/lib/site'
 const input =
   'mt-2 w-full rounded-xl border border-navy-200 bg-white px-4 py-3 text-navy outline-none placeholder:text-navy-300 focus:border-gold'
 
+// ───── ที่อยู่ล่าสุดจำไว้ในเครื่อง (ไม่มีล็อกอิน) — บันทึกเฉพาะตอนสั่งสำเร็จและลูกค้าติ๊กให้จำ ─────
+const ADDRESS_KEY = 'impong.ship-address.v1'
+const ADDRESS_FIELDS = [
+  'ship_name',
+  'ship_phone',
+  'ship_address',
+  'ship_province',
+  'ship_postal_code',
+  'line_id',
+] as const
+type SavedAddress = Partial<Record<(typeof ADDRESS_FIELDS)[number], string>>
+
+function loadAddress(): SavedAddress | null {
+  try {
+    const raw = localStorage.getItem(ADDRESS_KEY)
+    return raw ? (JSON.parse(raw) as SavedAddress) : null
+  } catch {
+    return null
+  }
+}
+
+function saveAddress(address: SavedAddress | null) {
+  try {
+    if (address) localStorage.setItem(ADDRESS_KEY, JSON.stringify(address))
+    else localStorage.removeItem(ADDRESS_KEY)
+  } catch {
+    // localStorage ใช้ไม่ได้ (โหมดส่วนตัว) — ไม่จำก็ไม่เป็นไร
+  }
+}
+
 export function OrderForm() {
   const { items, ready, clear } = useQuoteCart()
-  const [state, formAction] = useActionState<OrderResult | null, FormData>(submitOrder, null)
+  const [state, formAction, pending] = useActionState<OrderResult | null, FormData>(
+    submitOrder,
+    null
+  )
+  // ที่อยู่ที่จะจำไว้ถ้าออเดอร์นี้สำเร็จ (null = ลูกค้าไม่ให้จำ → ลบของเดิมทิ้ง)
+  const toRemember = useRef<SavedAddress | null>(null)
 
   useEffect(() => {
     if (!state) return
     if (state.ok) {
+      saveAddress(toRemember.current)
       clear()
       window.scrollTo({ top: 0 })
     } else toast.error(state.message)
@@ -33,25 +68,83 @@ export function OrderForm() {
   if (!ready) return <div className="h-40 animate-pulse rounded-2xl bg-navy-50" />
   if (items.length === 0) return <EmptyCart />
 
+  // ส่งเองผ่าน onSubmit แทน <form action> — form action ของ React ล้างช่องทุกครั้งหลังส่ง
+  // ทำให้ส่งไม่ผ่านแล้วลูกค้าต้องกรอกใหม่หมด
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    toRemember.current =
+      data.get('remember') === 'on'
+        ? Object.fromEntries(ADDRESS_FIELDS.map((f) => [f, String(data.get(f) ?? '').trim()]))
+        : null
+    startTransition(() => formAction(data))
+  }
+
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:items-start">
       <CartItems />
+      <CheckoutForm items={items} pending={pending} onSubmit={handleSubmit} />
+    </div>
+  )
+}
 
-      <form action={formAction} className="rounded-2xl border border-navy-100 bg-white p-6">
-        <input
-          type="hidden"
-          name="items"
-          value={JSON.stringify(
-            items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity }))
-          )}
-        />
+/** อ่าน localStorage ตอน mount — คอมโพเนนต์นี้ render เฉพาะฝั่ง client หลังตะกร้าโหลดแล้ว */
+function CheckoutForm({
+  items,
+  pending,
+  onSubmit,
+}: {
+  items: CartItem[]
+  pending: boolean
+  onSubmit: (e: FormEvent<HTMLFormElement>) => void
+}) {
+  const [saved, setSaved] = useState<SavedAddress | null>(loadAddress)
+  // เปลี่ยน key เพื่อล้างช่องที่กรอกจากที่อยู่เดิม
+  const [fieldsKey, setFieldsKey] = useState(0)
 
-        <h2 className="font-semibold text-navy">ที่อยู่จัดส่ง</h2>
-        <span className="rule-gold mt-2" />
+  function forget() {
+    saveAddress(null)
+    setSaved(null)
+    setFieldsKey((k) => k + 1)
+  }
 
+  return (
+    <form onSubmit={onSubmit} className="rounded-2xl border border-navy-100 bg-white p-6">
+      <input
+        type="hidden"
+        name="items"
+        value={JSON.stringify(
+          items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity }))
+        )}
+      />
+
+      <h2 className="font-semibold text-navy">ที่อยู่จัดส่ง</h2>
+      <span className="rule-gold mt-2" />
+
+      {saved && (
+        <p className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-600">
+          ใช้ที่อยู่จากการสั่งครั้งก่อน แก้ไขได้
+          <button
+            type="button"
+            onClick={forget}
+            className="font-medium text-navy-400 underline hover:text-red-600"
+          >
+            ล้างที่อยู่
+          </button>
+        </p>
+      )}
+
+      <div key={fieldsKey}>
         <label className="mt-6 block">
           <span className="text-sm font-medium text-navy-600">ชื่อผู้รับ *</span>
-          <input name="ship_name" required maxLength={200} autoComplete="name" className={input} />
+          <input
+            name="ship_name"
+            required
+            maxLength={200}
+            autoComplete="name"
+            defaultValue={saved?.ship_name}
+            className={input}
+          />
         </label>
 
         <label className="mt-4 block">
@@ -63,6 +156,7 @@ export function OrderForm() {
             autoComplete="tel"
             pattern="[0-9\-\s]{9,13}"
             placeholder="08x-xxx-xxxx"
+            defaultValue={saved?.ship_phone}
             className={input}
           />
         </label>
@@ -76,6 +170,7 @@ export function OrderForm() {
             maxLength={1000}
             autoComplete="street-address"
             placeholder="บ้านเลขที่ หมู่บ้าน ซอย ถนน ตำบล/แขวง อำเภอ/เขต"
+            defaultValue={saved?.ship_address}
             className={input}
           />
         </label>
@@ -88,6 +183,7 @@ export function OrderForm() {
               required
               maxLength={100}
               autoComplete="address-level1"
+              defaultValue={saved?.ship_province}
               className={input}
             />
           </label>
@@ -100,6 +196,7 @@ export function OrderForm() {
               autoComplete="postal-code"
               pattern="[0-9]{5}"
               maxLength={5}
+              defaultValue={saved?.ship_postal_code}
               className={input}
             />
           </label>
@@ -107,42 +204,45 @@ export function OrderForm() {
 
         <label className="mt-4 block">
           <span className="text-sm font-medium text-navy-600">LINE ID (ถ้ามี)</span>
-          <input name="line_id" maxLength={100} className={input} />
+          <input name="line_id" maxLength={100} defaultValue={saved?.line_id} className={input} />
         </label>
+      </div>
 
-        <label className="mt-4 block">
-          <span className="text-sm font-medium text-navy-600">หมายเหตุ</span>
-          <textarea
-            name="note"
-            rows={2}
-            maxLength={1000}
-            placeholder="เช่น ต้องการใบกำกับภาษี / ฝากไว้ที่ป้อมยาม"
-            className={input}
-          />
-        </label>
+      <label className="mt-4 block">
+        <span className="text-sm font-medium text-navy-600">หมายเหตุ</span>
+        <textarea
+          name="note"
+          rows={2}
+          maxLength={1000}
+          placeholder="เช่น ต้องการใบกำกับภาษี / ฝากไว้ที่ป้อมยาม"
+          className={input}
+        />
+      </label>
 
-        <p className="mt-5 rounded-xl bg-navy-50 px-4 py-3 text-sm leading-relaxed text-navy-600">
-          หลังกดส่ง ระบบจะเปิด LINE {site.lineId} พร้อมรายการสั่งซื้อ
-          ทีมงานจะแจ้งยอดรวมค่าจัดส่งและช่องทางชำระเงินในแชท
-        </p>
+      <label className="mt-4 flex items-start gap-3 text-sm text-navy-600">
+        <input
+          type="checkbox"
+          name="remember"
+          defaultChecked
+          className="mt-0.5 size-4 rounded border-navy-300 accent-[#1a344b]"
+        />
+        จำที่อยู่นี้ไว้ในเครื่องนี้ สำหรับสั่งครั้งถัดไป
+      </label>
 
-        <SubmitButton />
-      </form>
-    </div>
-  )
-}
+      <p className="mt-5 rounded-xl bg-navy-50 px-4 py-3 text-sm leading-relaxed text-navy-600">
+        หลังกดส่ง ระบบจะเปิด LINE {site.lineId} พร้อมรายการสั่งซื้อ
+        ทีมงานจะแจ้งยอดรวมค่าจัดส่งและช่องทางชำระเงินในแชท
+      </p>
 
-function SubmitButton() {
-  const { pending } = useFormStatus()
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-6 py-3.5 font-medium text-white transition hover:bg-navy-700 disabled:opacity-60"
-    >
-      <Send className="size-4" />
-      {pending ? 'กำลังส่งออเดอร์…' : 'ส่งออเดอร์'}
-    </button>
+      <button
+        type="submit"
+        disabled={pending}
+        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy px-6 py-3.5 font-medium text-white transition hover:bg-navy-700 disabled:opacity-60"
+      >
+        <Send className="size-4" />
+        {pending ? 'กำลังส่งออเดอร์…' : 'ส่งออเดอร์'}
+      </button>
+    </form>
   )
 }
 
